@@ -1,0 +1,72 @@
+name: Render video
+
+on:
+  workflow_dispatch:
+    inputs:
+      row_id:
+        description: "Pipeline row id"
+        required: true
+      title:
+        description: "Video title"
+        required: false
+        default: "Explainer"
+      scenes_json:
+        description: "Scenes JSON array"
+        required: true
+      callback_url:
+        description: "n8n webhook to call when done"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system packages
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-color-emoji
+
+      - name: Install Python packages and Chromium
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Render video
+        env:
+          SCENES_JSON: ${{ inputs.scenes_json }}
+        run: |
+          printf '%s' "$SCENES_JSON" > scenes.json
+          python render.py --scenes scenes.json --out out/video.mp4
+
+      - name: Publish as release
+        id: pub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROW_ID: ${{ inputs.row_id }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          TAG="video-${ROW_ID}-${GITHUB_RUN_ID}"
+          gh release create "$TAG" out/video.mp4 out/thumb.jpg --title "$TITLE" --notes "Auto-rendered preview for pipeline row ${ROW_ID}"
+          echo "video_url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/video.mp4" >> "$GITHUB_OUTPUT"
+          echo "thumb_url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/thumb.jpg" >> "$GITHUB_OUTPUT"
+
+      - name: Notify n8n
+        if: ${{ inputs.callback_url != '' }}
+        env:
+          CB: ${{ inputs.callback_url }}
+          ROW_ID: ${{ inputs.row_id }}
+          VIDEO_URL: ${{ steps.pub.outputs.video_url }}
+          THUMB_URL: ${{ steps.pub.outputs.thumb_url }}
+        run: |
+          jq -n --arg row "$ROW_ID" --arg v "$VIDEO_URL" --arg t "$THUMB_URL" \
+            '{row_id:$row, video_url:$v, thumb_url:$t}' \
+          | curl -sS -X POST "$CB" -H 'Content-Type: application/json' -d @-
