@@ -15,7 +15,11 @@ W, H = (1080, 1920) if FORMAT == "portrait" else (1920, 1080)
 
 
 def run(cmd):
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        print("COMMAND FAILED:", " ".join(cmd), flush=True)
+        print(r.stderr[-3000:], flush=True)
+        raise SystemExit(r.returncode)
 
 
 def probe(path):
@@ -80,7 +84,7 @@ def build_audio(scenes, work):
             seg = work / f"seg_{i:02d}.wav"
             run(["ffmpeg", "-y", "-i", sc["_mp3"], "-af", f"apad=whole_dur={sc['_total']:.3f}",
                  "-ar", "44100", "-ac", "2", str(seg)])
-            fh.write(f"file '{seg}'\n")
+            fh.write(f"file '{seg.resolve()}'\n")
     full = work / "full.wav"
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(full)])
     return full
