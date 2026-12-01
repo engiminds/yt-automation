@@ -19,11 +19,13 @@ Actions tab > "Render video" > Run workflow. Paste the contents of `sample_scene
 Needs ffmpeg installed.
 
 ## Options (env vars)
-- `VIDEO_FORMAT=portrait` for 1080x1920 shorts (default landscape 1920x1080)
-- `TTS_VOICE` default `en-IN-NeerjaNeural` (try `en-IN-PrabhatNeural` for male)
+- `VIDEO_FORMAT` default `portrait` (1080x1920, Shorts/Reels). Use `landscape` for 1920x1080.
+- `TTS_VOICE_HI` default `hi-IN-MadhurNeural` (male). Try `hi-IN-SwaraNeural` for a female voice.
+- `TTS_VOICE_EN` default `en-IN-NeerjaNeural`, used only if a scene has no `narration_tts`.
+- `TTS_RATE` default `+4%`
 - `FPS` default 24
 
 ## Scene format
-Each scene: `narration_hinglish`, `on_screen_text`, `layer`, `duration_sec`, `diagram`.
+Each scene: `narration_hinglish` (Roman script, shown as captions), `narration_tts` (Hindi words in Devanagari + English terms, used only for the voice), `on_screen_text`, `layer`, `duration_sec`, `diagram`.
 `diagram.nodes`: `{id,label,icon,x,y,at}` (x,y in percent). Icons: laptop phone server database cloud user lock cache queue cdn internet api gateway loadbalancer box key file clock shield mail check cross gear browser dns router storage worker.
 `diagram.steps`: `link` (from,to,label), `packet` (from,to,label), `highlight` (node), `message` (node,label), each with `at` seconds. Timing is stretched automatically to match the voice length.

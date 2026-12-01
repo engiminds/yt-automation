@@ -6,11 +6,12 @@ import edge_tts
 from playwright.async_api import async_playwright
 
 HERE = pathlib.Path(__file__).parent.resolve()
-VOICE = os.environ.get("TTS_VOICE", "en-IN-NeerjaNeural")
-RATE = os.environ.get("TTS_RATE", "-4%")
+VOICE_HI = os.environ.get("TTS_VOICE_HI", "hi-IN-MadhurNeural")  # natural Hindi voice, reads English words well
+VOICE_EN = os.environ.get("TTS_VOICE_EN", "en-IN-NeerjaNeural")  # fallback when no Hindi script is provided
+RATE = os.environ.get("TTS_RATE", "+4%")
 FPS = int(os.environ.get("FPS", "24"))
-FORMAT = os.environ.get("VIDEO_FORMAT", "landscape")  # landscape (1920x1080) or portrait (1080x1920)
-PAD = 0.7  # silence after each scene (seconds)
+FORMAT = os.environ.get("VIDEO_FORMAT", "portrait")  # portrait (1080x1920, Shorts/Reels) or landscape (1920x1080)
+PAD = 0.4  # silence after each scene (seconds)
 W, H = (1080, 1920) if FORMAT == "portrait" else (1920, 1080)
 
 
@@ -49,9 +50,12 @@ def normalize_scenes(scenes):
 async def make_voice(scenes, work):
     for i, sc in enumerate(scenes):
         mp3 = work / f"voice_{i:02d}.mp3"
-        text = (sc.get("narration_hinglish") or "").strip() or "."
-        await edge_tts.Communicate(text, VOICE, rate=RATE).save(str(mp3))
+        tts_text = (sc.get("narration_tts") or "").strip()
+        text = tts_text or (sc.get("narration_hinglish") or "").strip() or "."
+        voice = VOICE_HI if tts_text else VOICE_EN
+        await edge_tts.Communicate(text, voice, rate=RATE).save(str(mp3))
         sc["_audio"] = probe(mp3)
+        sc["caption_sec"] = sc["_audio"]
         sc["_total"] = max(sc["_audio"] + PAD, 3.0)
         sc["_mp3"] = str(mp3)
         print(f"scene {i + 1}: voice {sc['_audio']:.1f}s", flush=True)
