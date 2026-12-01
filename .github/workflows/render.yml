@@ -43,6 +43,7 @@ jobs:
       - name: Render video
         env:
           SCENES_JSON: ${{ inputs.scenes_json }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
         run: |
           printf '%s' "$SCENES_JSON" > scenes.json
           python render.py --scenes scenes.json --out out/video.mp4
